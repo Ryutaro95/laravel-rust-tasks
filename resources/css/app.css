@@ -1,0 +1,57 @@
+@import 'tailwindcss';
+
+@source '../js';
+
+@source not '../../src';
+@source not '../../storage';
+@source not '../../target';
+
+@theme {
+    --font-sans:
+        'Instrument Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
+        'Segoe UI Symbol', 'Noto Color Emoji';
+    --font-serif: 'Instrument Serif', ui-serif, Georgia, serif;
+}
+
+@layer base {
+    body {
+        margin: 0;
+    }
+    button,
+    summary,
+    a,
+    input,
+    textarea,
+    select {
+        -webkit-tap-highlight-color: transparent;
+    }
+    button:not(:disabled),
+    summary {
+        cursor: pointer;
+    }
+    :focus-visible {
+        outline: 2px solid #48876c;
+        outline-offset: 4px;
+    }
+}
+
+@layer components {
+    .panel {
+        @apply rounded-2xl border border-[#e0e5dd] bg-[#fbfcf8] p-6 sm:p-7;
+    }
+    .field-label {
+        @apply grid gap-2 text-sm font-medium;
+    }
+    .field {
+        @apply block w-full rounded-lg border border-[#d5ddd1] bg-white px-3.5 py-3 text-sm font-normal text-[#283b37] placeholder:text-[#9aa59c] focus:border-[#48876c] focus:outline-none focus:ring-2 focus:ring-[#48876c]/15;
+    }
+    .optional {
+        @apply text-xs font-normal text-[#89968b];
+    }
+    .button-primary {
+        @apply inline-flex items-center justify-center rounded-lg bg-[#245e4e] px-5 py-3 text-sm font-medium text-white transition hover:bg-[#194b3d] disabled:cursor-wait disabled:opacity-50;
+    }
+    .button-secondary {
+        @apply rounded-lg border border-[#d5ddd1] bg-transparent px-4 py-2.5 text-xs font-medium text-[#55705b] transition hover:bg-[#edf1e8];
+    }
+}

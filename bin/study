@@ -1,0 +1,170 @@
+#!/usr/bin/env python3
+"""Read and update the learning journal through its HTTP API."""
+import argparse
+import json
+import os
+from pathlib import Path
+import sys
+from urllib.error import HTTPError, URLError
+from urllib.parse import quote, urlparse
+from urllib.request import Request, urlopen
+
+
+ROOT = Path(__file__).resolve().parent.parent
+
+
+def configuration():
+    values = {}
+    env_file = ROOT / '.env'
+    if env_file.exists():
+        for line in env_file.read_text().splitlines():
+            if '=' in line and not line.lstrip().startswith('#'):
+                key, value = line.split('=', 1)
+                values[key.strip()] = value.strip().strip('\"').strip("'")
+    return {
+        'url': os.environ.get('STUDY_URL', 'http://127.0.0.1:8000').rstrip('/'),
+        'token': os.environ.get('STUDY_API_TOKEN', values.get('STUDY_API_TOKEN', '')),
+    }
+
+
+def api(config, method, path, payload=None):
+    parsed = urlparse(config['url'])
+    if parsed.scheme not in ('http', 'https') or not parsed.hostname or parsed.username or parsed.password:
+        raise ValueError('STUDY_URLには認証情報を含まないHTTP(S)のURLを指定してください。')
+    if parsed.scheme == 'http' and parsed.hostname not in ('localhost', '127.0.0.1', '::1'):
+        raise ValueError('ローカル以外への接続にはHTTPSを使ってください。')
+    if not config['token']:
+        raise ValueError('STUDY_API_TOKENを.envまたは環境変数に設定してください。')
+    headers = {'Accept': 'application/json', 'Authorization': f"Bearer {config['token']}"}
+    data = None
+    if payload is not None:
+        headers['Content-Type'] = 'application/json'
+        data = json.dumps(payload, ensure_ascii=False).encode()
+    request = Request(config['url'] + '/api' + path, data=data, headers=headers, method=method)
+    try:
+        with urlopen(request, timeout=15) as response:
+            return json.load(response)
+    except HTTPError as error:
+        try:
+            detail = json.loads(error.read())
+        except (ValueError, UnicodeError):
+            detail = {'message': 'APIエラー'}
+        message = detail.get('message', 'APIエラー')
+        fields = detail.get('errors', {})
+        if error.code == 409:
+            message += ' study resume または study show-entry で最新の内容を読み直してください。'
+        raise ValueError(f'HTTP {error.code}: {message}' + (f'\n{json.dumps(fields, ensure_ascii=False)}' if fields else '')) from error
+    except URLError as error:
+        raise ValueError('学習APIに接続できません。mise exec -- laravel dev でサーバーを起動してください。') from error
+
+
+def parser():
+    root = argparse.ArgumentParser(description='つづきから：学習テーマと再開情報の読み書き')
+    commands = root.add_subparsers(dest='command', required=True)
+    for name, help_text in [
+        ('list', 'テーマの一覧'), ('resume', '再開情報と学習履歴を取得'),
+        ('new', '学習テーマを作成'), ('theme-edit', '学習テーマを編集'),
+        ('log', '前回の内容を引き継いで新しい記録を追加'),
+        ('show-entry', '記録と訂正前の内容を取得'), ('edit', '記録を訂正（訂正前の内容も保持）'),
+    ]:
+        command = commands.add_parser(name, help=help_text)
+        command.add_argument('--json', action='store_true', help='JSONで出力')
+        if name in ('resume', 'new', 'theme-edit', 'log'):
+            command.add_argument('theme', help='テーマの識別名')
+        if name == 'resume':
+            command.add_argument('--page', type=int, default=1)
+        if name in ('show-entry', 'edit'):
+            command.add_argument('entry_id', type=int)
+        if name in ('new', 'theme-edit'):
+            command.add_argument('--title', required=name == 'new')
+            command.add_argument('--kind', choices=['book', 'course', 'project', 'practice'], default='book' if name == 'new' else None)
+            command.add_argument('--purpose')
+            command.add_argument('--source', dest='source_location')
+        if name in ('log', 'edit'):
+            command.add_argument('--progress')
+            command.add_argument('--next', dest='next_action')
+            command.add_argument('--understood')
+            command.add_argument('--questions')
+            command.add_argument('--code', dest='code_location')
+            command.add_argument('--if-version', type=int, help='参照した記録の版。異なる場合は保存しない')
+    return root
+
+
+def execute(args, config):
+    if args.command == 'list':
+        return api(config, 'GET', '/themes')
+    if args.command == 'show-entry':
+        return api(config, 'GET', f'/entries/{args.entry_id}')
+    if args.command == 'edit':
+        payload = record_fields(args)
+        current = api(config, 'GET', f'/entries/{args.entry_id}')['entry']
+        payload['version'] = args.if_version if args.if_version is not None else current['version']
+        return api(config, 'PATCH', f'/entries/{args.entry_id}', payload)
+
+    path = '/themes/' + quote(args.theme, safe='')
+    if args.command == 'resume':
+        if args.page < 1:
+            raise ValueError('--pageには1以上を指定してください。')
+        return api(config, 'GET', f'{path}?page={args.page}')
+    if args.command == 'new':
+        payload = {key: getattr(args, key) for key in ('title', 'kind', 'purpose', 'source_location')}
+        payload['slug'] = args.theme
+        return api(config, 'POST', '/themes', payload)
+    if args.command == 'theme-edit':
+        theme = api(config, 'GET', path)['theme']
+        payload = {key: getattr(args, key) if getattr(args, key) is not None else theme.get(key) for key in ('title', 'kind', 'purpose', 'source_location')}
+        return api(config, 'PATCH', path, payload)
+
+    payload = record_fields(args)
+    latest = api(config, 'GET', path)['theme'].get('latest_entry')
+    payload['base_entry_id'] = latest['id'] if latest else 0
+    if latest:
+        payload['base_version'] = args.if_version if args.if_version is not None else latest['version']
+    elif args.if_version is not None:
+        raise ValueError('参照できる前回の記録がありません。')
+    return api(config, 'POST', path + '/entries', payload)
+
+
+def record_fields(args):
+    fields = {key: getattr(args, key) for key in ('progress', 'next_action', 'understood', 'questions', 'code_location') if getattr(args, key) is not None}
+    if not fields:
+        raise ValueError('記録する項目を1つ以上指定してください。詳しくは --help を参照してください。')
+    return fields
+
+
+def display(result, as_json):
+    if as_json:
+        print(json.dumps(result, ensure_ascii=False, indent=2))
+        return
+    if 'themes' in result:
+        for theme in result['themes']:
+            latest = theme.get('latest_entry')
+            print(f"{theme['slug']}  {theme['title']}\n  次：{latest['next_action'] if latest else 'まだ記録がありません'}")
+        if not result['themes']:
+            print('学習テーマがありません。study new --help で登録方法を確認できます。')
+        return
+    theme = result.get('theme')
+    if theme:
+        print(f"{theme['title']} ({theme['slug']})")
+    entry = result.get('entry') or (theme or {}).get('latest_entry')
+    if entry:
+        print(f"記録ID: {entry['id']} / 版: {entry['version']} / 学習日時: {entry['created_at']}")
+        for field, label in [('progress', '到達点'), ('next_action', '次にすること'), ('understood', '理解したこと'), ('questions', '疑問'), ('code_location', 'コードの場所')]:
+            if entry.get(field):
+                print(f"\n{label}\n{entry[field]}")
+    elif theme:
+        print('まだ学習記録がありません。')
+
+
+def main():
+    args = parser().parse_args()
+    try:
+        display(execute(args, configuration()), args.json)
+        return 0
+    except (ValueError, OSError) as error:
+        print(str(error), file=sys.stderr)
+        return 1
+
+
+if __name__ == '__main__':
+    sys.exit(main())
