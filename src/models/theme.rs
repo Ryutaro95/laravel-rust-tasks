@@ -10,6 +10,8 @@ pub struct Theme {
     pub title: String,
     pub kind: String,
     pub purpose: Option<String>,
+    #[default]
+    pub goal: Option<String>,
     pub source_location: Option<String>,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,

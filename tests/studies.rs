@@ -4,6 +4,96 @@ use laravel::testing::prelude::*;
 
 const TOKEN: &str = "test-study-token";
 
+#[laravel::test]
+async fn markdown_goals_are_optional_and_can_be_preserved_changed_or_cleared(app: Application) {
+    app.post("/api/themes")
+        .token(TOKEN)
+        .json(json!({"title":"気になる本", "slug":"open-ended", "kind":"book"}))
+        .await
+        .assert_created()
+        .assert_json(json!({"theme":{"goal":null}}));
+
+    let goal =
+        "## 完成したいもの\n学習の続きを再開できるアプリ\n\n- [x] テーマを登録できる\n- [ ] 学習のゴールを確認できる";
+    app.post("/api/themes")
+        .token(TOKEN)
+        .json(json!({"title":"個人開発", "slug":"study-app", "kind":"project", "goal":goal}))
+        .await
+        .assert_created()
+        .assert_json(json!({"theme":{"goal":goal}}));
+    app.patch("/api/themes/study-app")
+        .token(TOKEN)
+        .json(json!({"title":"学習管理アプリ", "kind":"project"}))
+        .await
+        .assert_ok()
+        .assert_json(json!({"theme":{"goal":goal}}));
+    app.get("/themes/study-app")
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .component("Themes/Show")
+        .equals("theme.goal", goal);
+    app.get("/api/themes/study-app")
+        .token(TOKEN)
+        .await
+        .assert_ok()
+        .assert_json(json!({"theme":{"goal":goal,"latest_entry":null}}));
+    app.patch("/api/themes/study-app")
+        .token(TOKEN)
+        .json(json!({"title":"学習管理アプリ", "kind":"project", "goal":"## 新しいゴール\nCLIから使える"}))
+        .await
+        .assert_ok()
+        .assert_json(json!({"theme":{"goal":"## 新しいゴール\nCLIから使える"}}));
+    app.patch("/api/themes/study-app")
+        .token(TOKEN)
+        .json(json!({"title":"学習管理アプリ", "kind":"project", "goal":""}))
+        .await
+        .assert_ok()
+        .assert_json(json!({"theme":{"goal":null}}));
+}
+
+#[laravel::test]
+async fn oversized_goals_are_rejected_without_changing_the_existing_goal(app: Application) -> laravel::Result<()> {
+    theme("rust-book").await?;
+    app.patch("/api/themes/rust-book")
+        .token(TOKEN)
+        .json(json!({"title":"Rust", "kind":"book", "goal":"元のゴール"}))
+        .await
+        .assert_ok();
+    app.patch("/api/themes/rust-book")
+        .token(TOKEN)
+        .json(json!({"title":"Rust", "kind":"book", "goal":"あ".repeat(50001)}))
+        .await
+        .assert_unprocessable()
+        .assert_invalid(&["goal"]);
+    app.assert_database_has("themes", json!({"slug":"rust-book", "goal":"元のゴール"}))
+        .await;
+    Ok(())
+}
+
+#[laravel::test]
+async fn browser_forms_save_and_clear_a_markdown_goal(app: Application) {
+    app.post("/themes")
+        .form([
+            ("title", "個人開発"),
+            ("slug", "web-app"),
+            ("kind", "project"),
+            ("goal", "## ゴール\n- [ ] 再開画面を作る"),
+        ])
+        .await
+        .assert_redirect_to("/themes/web-app");
+    app.get("/themes/web-app")
+        .await
+        .assert_inertia()
+        .equals("theme.goal", "## ゴール\n- [ ] 再開画面を作る");
+    app.patch("/themes/web-app")
+        .form([("title", "個人開発"), ("kind", "project"), ("goal", "")])
+        .await
+        .assert_redirect_to("/themes/web-app");
+    app.assert_database_has("themes", json!({"slug":"web-app", "goal":null}))
+        .await;
+}
+
 async fn theme(slug: &str) -> laravel::Result<Theme> {
     create!(Theme {
         slug,

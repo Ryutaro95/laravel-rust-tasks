@@ -58,7 +58,9 @@ class CliIntegrationTests(unittest.TestCase):
 
             process = start()
             try:
-                command('new', 'rust-book', '--title', 'Rustの本', '--kind', 'book')
+                goal = '## 目標\n- [ ] サンプルを説明できる'
+                command('new', 'rust-book', '--title', 'Rustの本', '--kind', 'book', '--goal', goal)
+                command('theme-edit', 'rust-book', '--title', 'Rustを学ぶ')
                 first = command('log', 'rust-book', '--progress', 'p.20まで', '--next', 'サンプルを実行する', '--questions', '所有権が曖昧')['entry']
                 second = command('log', 'rust-book', '--progress', 'p.30まで')['entry']
                 self.assertEqual(second['questions'], '所有権が曖昧')
@@ -73,9 +75,12 @@ class CliIntegrationTests(unittest.TestCase):
                 process.wait(timeout=5)
                 process = start()
                 resumed = command('resume', 'rust-book')
+                self.assertEqual(resumed['theme']['goal'], goal)
                 self.assertEqual(resumed['theme']['latest_entry']['progress'], 'p.28までに訂正')
                 self.assertEqual(resumed['entries']['total'], 2)
                 self.assertEqual(command('list')['themes'][0]['slug'], 'rust-book')
+                command('theme-edit', 'rust-book', '--goal', '')
+                self.assertIsNone(command('resume', 'rust-book')['theme']['goal'])
             finally:
                 process.terminate()
                 process.wait(timeout=5)

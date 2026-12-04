@@ -3,6 +3,7 @@ import os
 from pathlib import Path
 import subprocess
 import threading
+import tempfile
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import unittest
 
@@ -90,6 +91,31 @@ class CliTests(unittest.TestCase):
         result = self.run_cli('log', 'rust', '--json')
         self.assertEqual(result.returncode, 1)
         self.assertEqual(self.requests, [])
+
+    def test_goal_file_preserves_markdown_and_resume_prints_it(self):
+        goal = '## 完成条件\n- [ ] CLIで再開できる\n'
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / 'goal.md'
+            path.write_text(goal, encoding='utf-8')
+            self.responses = [(201, {'theme': {'slug': 'study', 'title': '学習アプリ', 'goal': goal}})]
+            result = self.run_cli('new', 'study', '--title', '学習アプリ', '--goal-file', str(path), '--json')
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertEqual(self.requests[0][2]['goal'], goal)
+        self.responses = [(200, {'theme': {'slug': 'study', 'title': '学習アプリ', 'goal': goal, 'latest_entry': None}})]
+        result = self.run_cli('resume', 'study')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn(goal, result.stdout)
+
+    def test_theme_edit_omits_goal_unless_explicitly_set_or_cleared(self):
+        theme = {'slug': 'study', 'title': '学習アプリ', 'kind': 'project', 'goal': '## 元のゴール'}
+        self.responses = [(200, {'theme': theme}), (200, {'theme': theme})]
+        result = self.run_cli('theme-edit', 'study', '--title', '改名', '--json')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertNotIn('goal', self.requests[1][2])
+        self.responses = [(200, {'theme': theme}), (200, {'theme': {**theme, 'goal': None}})]
+        result = self.run_cli('theme-edit', 'study', '--goal', '', '--json')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self.requests[3][2]['goal'], '')
 
 
 if __name__ == '__main__':

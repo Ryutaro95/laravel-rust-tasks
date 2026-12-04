@@ -1,6 +1,7 @@
 use laravel::inertia::{self, Page, props};
 use laravel::model::{create, update};
 use laravel::prelude::*;
+use laravel::validation::Sometimes;
 
 use crate::models::{Entry, EntryRevision, Theme};
 
@@ -15,6 +16,8 @@ pub struct NewTheme {
     pub kind: String,
     #[validate(max_length(10000))]
     pub purpose: Option<String>,
+    #[validate(max_length(50000).message("ゴールは50,000文字以内で入力してください。"))]
+    pub goal: Option<String>,
     #[validate(max_length(2000))]
     pub source_location: Option<String>,
 }
@@ -28,6 +31,8 @@ pub struct EditTheme {
     pub kind: String,
     #[validate(max_length(10000))]
     pub purpose: Option<String>,
+    #[validate(max_length(50000).message("ゴールは50,000文字以内で入力してください。"))]
+    pub goal: Sometimes<Option<String>>,
     #[validate(max_length(2000))]
     pub source_location: Option<String>,
 }

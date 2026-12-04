@@ -79,6 +79,9 @@ def parser():
             command.add_argument('--title', required=name == 'new')
             command.add_argument('--kind', choices=['book', 'course', 'project', 'practice'], default='book' if name == 'new' else None)
             command.add_argument('--purpose')
+            goal = command.add_mutually_exclusive_group()
+            goal.add_argument('--goal', help='任意の学習ゴール（Markdown）。空文字で解除')
+            goal.add_argument('--goal-file', help='学習ゴールをUTF-8のMarkdownファイルから読み込む')
             command.add_argument('--source', dest='source_location')
         if name in ('log', 'edit'):
             command.add_argument('--progress')
@@ -107,12 +110,14 @@ def execute(args, config):
             raise ValueError('--pageには1以上を指定してください。')
         return api(config, 'GET', f'{path}?page={args.page}')
     if args.command == 'new':
-        payload = {key: getattr(args, key) for key in ('title', 'kind', 'purpose', 'source_location')}
+        payload = {key: getattr(args, key) for key in ('title', 'kind', 'purpose', 'source_location', 'goal')}
         payload['slug'] = args.theme
         return api(config, 'POST', '/themes', payload)
     if args.command == 'theme-edit':
         theme = api(config, 'GET', path)['theme']
         payload = {key: getattr(args, key) if getattr(args, key) is not None else theme.get(key) for key in ('title', 'kind', 'purpose', 'source_location')}
+        if args.goal is not None:
+            payload['goal'] = args.goal
         return api(config, 'PATCH', path, payload)
 
     payload = record_fields(args)
@@ -146,6 +151,8 @@ def display(result, as_json):
     theme = result.get('theme')
     if theme:
         print(f"{theme['title']} ({theme['slug']})")
+        if theme.get('goal'):
+            print(f"\n学習のゴール\n{theme['goal']}\n")
     entry = result.get('entry') or (theme or {}).get('latest_entry')
     if entry:
         print(f"記録ID: {entry['id']} / 版: {entry['version']} / 学習日時: {entry['created_at']}")
@@ -159,6 +166,8 @@ def display(result, as_json):
 def main():
     args = parser().parse_args()
     try:
+        if args.command in ('new', 'theme-edit') and args.goal_file is not None:
+            args.goal = Path(args.goal_file).read_text(encoding='utf-8')
         display(execute(args, configuration()), args.json)
         return 0
     except (ValueError, OSError) as error:

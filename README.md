@@ -60,6 +60,10 @@ laravel study:examples
 ./bin/study new rust-book --title "Rustの本" --kind book --purpose "仕組みを理解する"
 ./bin/study theme-edit rust-book --source "書名や教材URL"
 
+# 任意のゴールをMarkdownファイルから設定。指定しない編集では既存のゴールを維持
+./bin/study theme-edit rust-book --goal-file goal.md
+./bin/study theme-edit rust-book --goal ""
+
 # 最初の記録は到達点と次の行動が必要
 ./bin/study log rust-book --progress "第1章 p.20まで" --next "p.21のサンプルを動かす" --json
 
@@ -96,7 +100,7 @@ laravel study:examples
 | POST | `/api/themes/{slug}/entries` | 前回から引き継いで記録追加 |
 | GET / PATCH | `/api/entries/{id}` | 記録と訂正履歴 / 訂正 |
 
-テーマ作成: `title`, `slug`, `kind` が必須。`kind` は `book`, `course`, `project`, `practice`。`purpose`, `source_location` は任意。テーマ編集は識別名を維持し、`title`, `kind` と任意項目を送ります。
+テーマ作成: `title`, `slug`, `kind` が必須。`kind` は `book`, `course`, `project`, `practice`。`purpose`, `source_location`, `goal` は任意。`goal` は50,000文字以内のMarkdownで、未設定でも学習を進められます。テーマ編集は識別名を維持し、`title`, `kind` と任意項目を送ります。編集時に `goal` を省略すると既存の内容を維持し、`null` または空文字で解除します。CLIの `resume` ではゴールも表示します。
 
 記録追加: `progress`, `next_action`, `understood`, `questions`, `code_location` を指定可能。省略した項目は前回から引き継ぎ、任意項目の `null` は内容を消します。初回は `progress` と `next_action` が必要です。`base_entry_id`（初回は0）と `base_version` で参照元の競合を検知できます。
 
