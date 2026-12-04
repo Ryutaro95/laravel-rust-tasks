@@ -1,8 +1,12 @@
 import { Form } from '@inertiajs/react';
+import { useState } from 'react';
+import Markdown from './Markdown';
 import { FormErrors } from './StudyLayout';
 import { kinds, type Theme } from '../types/study';
 
 export default function ThemeForm({ theme, onSaved }: { theme?: Theme; onSaved?: () => void }) {
+    const [goal, setGoal] = useState(theme?.goal ?? '');
+    const [previewGoal, setPreviewGoal] = useState(false);
     return (
         <Form
             action={theme ? `/themes/${theme.slug}` : '/themes'}
@@ -70,6 +74,48 @@ export default function ThemeForm({ theme, onSaved }: { theme?: Theme; onSaved?:
                             className="field"
                         />
                     </label>
+                    <div className="grid gap-3">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                            <label htmlFor="theme-goal" className="text-sm font-medium">
+                                学習のゴール <span className="optional">任意 · Markdown</span>
+                            </label>
+                            <button
+                                type="button"
+                                className="button-secondary"
+                                aria-pressed={previewGoal}
+                                onClick={() => setPreviewGoal(!previewGoal)}
+                            >
+                                {previewGoal ? '編集に戻る' : 'プレビュー'}
+                            </button>
+                        </div>
+                        <textarea
+                            id="theme-goal"
+                            name="goal"
+                            maxLength={50000}
+                            rows={9}
+                            value={goal}
+                            onChange={(event) => setGoal(event.target.value)}
+                            hidden={previewGoal}
+                            className={previewGoal ? 'hidden' : 'field font-mono'}
+                            placeholder={
+                                '## できるようになりたいこと\n学習を再開できる管理アプリを作る\n\n## できたらゴール\n- [ ] ブラウザーで記録を読み書きできる\n- [ ] AIエージェントから続きを確認できる'
+                            }
+                        />
+                        {previewGoal && (
+                            <div className="min-h-40 rounded-lg border border-[#d5ddd1] bg-white p-4">
+                                {goal.trim() ? (
+                                    <Markdown>{goal}</Markdown>
+                                ) : (
+                                    <p className="text-sm text-[#89968b]">
+                                        ゴールを入力すると、ここで表示を確認できます。
+                                    </p>
+                                )}
+                            </div>
+                        )}
+                        <p className="text-xs leading-6 text-[#76847c]">
+                            決まっていることだけで大丈夫です。見出し・箇条書き・チェックリストが使えます。ゴールがない学習は空欄のまま進められます。
+                        </p>
+                    </div>
                     <button type="submit" disabled={processing} className="button-primary justify-self-start">
                         {processing ? '保存中…' : theme ? 'テーマを保存' : 'テーマを作成'}
                     </button>

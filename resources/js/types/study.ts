@@ -27,6 +27,7 @@ export interface Theme {
     title: string;
     kind: string;
     purpose: string | null;
+    goal: string | null;
     source_location: string | null;
     latest_entry?: Entry | null;
 }

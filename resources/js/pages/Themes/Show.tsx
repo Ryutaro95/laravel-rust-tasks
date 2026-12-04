@@ -4,6 +4,7 @@ import EntryForm from '../../components/EntryForm';
 import EntrySnapshot from '../../components/EntrySnapshot';
 import StudyLayout from '../../components/StudyLayout';
 import ThemeForm from '../../components/ThemeForm';
+import Markdown from '../../components/Markdown';
 import { formatDate, kinds, safeLink, type Entry, type Theme } from '../../types/study';
 
 interface Props {
@@ -64,6 +65,17 @@ export default function Show({ theme, entries }: Props) {
                 <section className="panel mb-8 max-w-2xl">
                     <h2 className="mb-5 text-lg font-semibold">テーマの設定</h2>
                     <ThemeForm theme={theme} onSaved={() => setEditingTheme(false)} />
+                </section>
+            )}
+            {theme.goal && (
+                <section className="panel mb-8" aria-label="学習のゴール">
+                    <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+                        <h2 className="text-lg font-bold">学習のゴール</h2>
+                        <button type="button" className="button-secondary" onClick={() => setEditingTheme(true)}>
+                            ゴールを編集
+                        </button>
+                    </div>
+                    <Markdown>{theme.goal}</Markdown>
                 </section>
             )}
             <div className="grid items-start gap-8 lg:grid-cols-[1fr_1fr]">

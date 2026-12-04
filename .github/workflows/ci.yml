@@ -73,3 +73,6 @@ jobs:
 
             - name: Build assets
               run: npm run build
+
+            - name: Test Markdown goals
+              run: npm run test:markdown

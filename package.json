@@ -10,6 +10,7 @@
         "build:ssr": "vp build && vp build --ssr",
         "ssr": "node bootstrap/ssr/app.js",
         "types:check": "tsc --noEmit",
+        "test:markdown": "node --test tests/markdown.test.mjs",
         "check": "vp check",
         "check:fix": "vp check --fix"
     },
@@ -22,6 +23,8 @@
         "@vitejs/plugin-react": "^6.1.1",
         "react": "^19.3.0",
         "react-dom": "^19.3.0",
+        "react-markdown": "^10.1.0",
+        "remark-gfm": "^4.0.1",
         "tailwindcss": "^4.3.3",
         "typescript": "^5.9.3",
         "vgpu": "^0.6.0",

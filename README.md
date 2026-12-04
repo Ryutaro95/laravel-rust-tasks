@@ -5,6 +5,7 @@
 ## できること
 
 - 本・講座・個人開発・問題演習をテーマとして登録・編集
+- 任意の学習ゴールをMarkdownで編集・プレビューし、再開画面で確認
 - 到達点と次にすること、理解・疑問・コードの場所を記録
 - 前回の内容を引き継いで新しい記録を追加（履歴は残る）
 - 最新の記録をホームとテーマ詳細で表示
@@ -119,6 +120,7 @@ cargo build
 STUDY_INTEGRATION_BINARY=target/debug/laravel-tasks python3 -m unittest discover -s tests -p test_cli_integration.py -v
 mise exec -- npm run check
 mise exec -- npm run types:check
+mise exec -- npm run test:markdown
 mise exec -- npm run build
 ```
 
