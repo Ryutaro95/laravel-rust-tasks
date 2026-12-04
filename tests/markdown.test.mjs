@@ -6,6 +6,7 @@ import { createServer } from 'vite';
 
 let server;
 let Markdown;
+let ThemeGoal;
 
 before(async () => {
     server = await createServer({
@@ -14,10 +15,28 @@ before(async () => {
         appType: 'custom',
     });
     Markdown = (await server.ssrLoadModule('/resources/js/components/Markdown.tsx')).default;
+    ThemeGoal = (await server.ssrLoadModule('/resources/js/components/ThemeGoal.tsx')).default;
 });
 
 after(async () => {
     await server?.close();
+});
+
+void test('the optional goal section stays visible before a goal has been entered', () => {
+    const html = renderToStaticMarkup(createElement(ThemeGoal, { goal: null, onEdit: () => {} }));
+    assert.match(html, /学習のゴール/);
+    assert.match(html, /任意/);
+    assert.match(html, /ゴールを追加/);
+    assert.match(html, /ゴールはまだ設定されていません/);
+});
+
+void test('a saved goal is displayed with its editing action', () => {
+    const html = renderToStaticMarkup(
+        createElement(ThemeGoal, { goal: '## 完成条件\n- [ ] 再開できる', onEdit: () => {} }),
+    );
+    assert.match(html, /<h2>完成条件<\/h2>/);
+    assert.match(html, /ゴールを編集/);
+    assert.doesNotMatch(html, /ゴールはまだ設定されていません/);
 });
 
 void test('goals display headings, task lists, emphasis, and code as formatted text', () => {

@@ -1,12 +1,30 @@
 import { Form } from '@inertiajs/react';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Markdown from './Markdown';
 import { FormErrors } from './StudyLayout';
 import { kinds, type Theme } from '../types/study';
 
-export default function ThemeForm({ theme, onSaved }: { theme?: Theme; onSaved?: () => void }) {
+export default function ThemeForm({
+    theme,
+    onSaved,
+    goalFocusRequest = 0,
+}: {
+    theme?: Theme;
+    onSaved?: () => void;
+    goalFocusRequest?: number;
+}) {
     const [goal, setGoal] = useState(theme?.goal ?? '');
     const [previewGoal, setPreviewGoal] = useState(false);
+    const goalField = useRef<HTMLTextAreaElement>(null);
+    useEffect(() => {
+        if (goalFocusRequest === 0) return;
+        setPreviewGoal(false);
+        const frame = requestAnimationFrame(() => {
+            goalField.current?.focus({ preventScroll: true });
+            goalField.current?.scrollIntoView({ block: 'center' });
+        });
+        return () => cancelAnimationFrame(frame);
+    }, [goalFocusRequest]);
     return (
         <Form
             action={theme ? `/themes/${theme.slug}` : '/themes'}
@@ -89,6 +107,7 @@ export default function ThemeForm({ theme, onSaved }: { theme?: Theme; onSaved?:
                             </button>
                         </div>
                         <textarea
+                            ref={goalField}
                             id="theme-goal"
                             name="goal"
                             maxLength={50000}
